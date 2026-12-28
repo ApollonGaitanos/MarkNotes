@@ -832,10 +832,6 @@ impl NotesApp {
                     self.install(ctx, release.clone());
                     return;
                 }
-                News::Found(release) => self.say(format!(
-                    "Version {} is ready. Open File > Check for updates…",
-                    release.version
-                )),
                 News::Failed(_) if self.dialog != Some(Dialog::Update) => {
                     self.updates.news = news;
                     return;

@@ -2976,18 +2976,64 @@ fn signed_background_updates_respect_install_preference() {
         let old = fs::read(&file).unwrap();
         let mut r = Rig::new(&[]);
         updater(&mut r, &lab);
+        assert!(r.h.query_by_label("Update").is_none());
         r.app().settings.auto_install = auto;
         r.app().schedule_github();
         r.steps();
         r.until(|a| matches!(a.updates.news, News::Found(_) | News::Done { .. }));
-        r.app().ask_update();
-        r.steps();
         if !auto {
+            r.click("Update");
+            assert_eq!(r.app().dialog, Some(Dialog::Update));
             assert_eq!(fs::read(&file).unwrap(), old);
+            r.click("Close");
+            r.click("Update");
             r.click("Install 99.0.0");
         }
         assert!(matches!(news(&mut r), News::Done { .. }));
         assert_ne!(fs::read(&file).unwrap(), old);
+        r.steps();
+        assert!(r.h.query_by_label("Update").is_none());
         assert!(!r.app().restarting());
     }
+}
+
+#[test]
+fn update_button_disappears_when_download_is_dismissed() {
+    let lab = Lab::new();
+    let mut r = Rig::new(&[("note.md", "test")]);
+    updater(&mut r, &lab);
+    r.open("note.md");
+    for state in [
+        News::Newest,
+        News::Failed("offline".into()),
+        News::Busy("Checking…"),
+    ] {
+        r.app().updates.news = state;
+        r.steps();
+        assert!(r.h.query_by_label("Update").is_none());
+    }
+    r.app().updates.news = News::Unknown;
+    r.app().schedule_github();
+    r.until(|a| matches!(a.updates.news, News::Found(_)));
+    r.click("Update");
+    r.click("Dismiss download");
+    r.click("Close");
+    assert!(r.h.query_by_label("Update").is_none());
+}
+
+#[test]
+fn update_is_accessible_on_the_welcome_screen() {
+    let lab = Lab::new();
+    let mut r = Rig::new(&[]);
+    updater(&mut r, &lab);
+    r.app().ws = None;
+    r.app().home = None;
+    r.steps();
+    assert!(r.h.query_by_label("Choose a folder").is_some());
+    assert!(r.h.query_by_label("Update").is_none());
+    r.app().schedule_github();
+    r.until(|a| matches!(a.updates.news, News::Found(_)));
+    r.click("Update");
+    assert_eq!(r.app().dialog, Some(Dialog::Update));
+    assert!(r.h.query_by_label("Install 99.0.0").is_some());
 }

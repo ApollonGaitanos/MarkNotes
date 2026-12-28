@@ -601,6 +601,18 @@ impl NotesApp {
 
     // ---- frame around the note ----
 
+    fn update_button(&mut self, ui: &mut Ui, p: Palette) {
+        if let News::Found(release) = &self.updates.news
+            && release.download.is_some()
+            && release.version > Version::current()
+            && primary(ui, p, "Update")
+                .on_hover_text(format!("Review MarkNotes {}", release.version))
+                .clicked()
+        {
+            self.ask_update();
+        }
+    }
+
     fn welcome(&mut self, ui: &mut Ui, p: Palette) {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(p.page))
@@ -638,6 +650,7 @@ impl NotesApp {
                     if file.on_hover_text("Ctrl+O").clicked() {
                         self.pick(ui.ctx(), Pick::File);
                     }
+                    self.update_button(ui, p);
                 });
             });
     }
@@ -682,6 +695,7 @@ impl NotesApp {
                         self.view_switch(ui, p);
                     }
                 }
+                self.update_button(ui, p);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     self.note_tools(ui, p)
                 });

@@ -37,7 +37,7 @@ One file that runs without installation, for Linux x86_64:
 ```sh
 packaging/build-appimage.sh
 chmod +x dist/MarkNotes-*-x86_64.AppImage     # if copying it lost the permission
-dist/MarkNotes-0.3.3-x86_64.AppImage ~/Notes
+dist/MarkNotes-0.3.5-x86_64.AppImage ~/Notes
 ```
 
 The script needs `cargo`, `git`, `curl`, `binutils` and `desktop-file-validate`, and all changes must be committed. The first time, it downloads `appimagetool` 1.9.1 and `type2-runtime` 20251108 from the official AppImage releases and checks their SHA-256. It installs nothing and does not open the app. The package, its `.json` manifest and `SHA256SUMS` go to `dist/`.
@@ -47,13 +47,13 @@ The file contains the program with its fonts. It needs from the system:
 - **glibc:** as new as the system it was built on requires. The exact version is printed at the end of the script and written in `usr/share/doc/markdown-notes/BUILD.txt` inside the AppImage. On Fedora 45 it is 2.43, so the file does not start on older distributions.
 - **Graphics:** OpenGL/EGL (`libEGL`, `libGL`) and `libxkbcommon`. For Wayland `libwayland-client` and `libwayland-egl`. For X11 `libX11`, `libX11-xcb`, `libxcb`, `libXcursor`, `libXi` and `libxkbcommon-x11`.
 - **File and folder dialogs:** xdg-desktop-portal, else `zenity`.
-- **FUSE:** `fusermount` or `fusermount3`. Without it: `APPIMAGE_EXTRACT_AND_RUN=1 ./MarkNotes-0.3.3-x86_64.AppImage`.
+- **FUSE:** `fusermount` or `fusermount3`. Without it: `APPIMAGE_EXTRACT_AND_RUN=1 ./MarkNotes-0.3.5-x86_64.AppImage`.
 
 It has not been tried on other distributions. The same commit, Rust version and folder paths give exactly the same file. The packaging script remaps the home directory in compiler paths to `/build`.
 
 ### Updates
 
-Starting with 0.3.3, the AppImage checks GitHub Releases on startup and every 24 hours while running. GitHub receives ordinary HTTPS download requests. No notes or settings are sent. In **File → Check for updates…** you can turn checks off, check now, or enable automatic installation on background checks. By default a newer version is downloaded to temporary storage and waits for your approval. Restart when convenient. Install 0.3.3 once to get this feature.
+Starting with 0.3.3, the AppImage checks GitHub Releases on startup and every 24 hours while running. GitHub receives ordinary HTTPS download requests. No notes or settings are sent. In **File → Check for updates…** you can turn checks off, check now, or enable automatic installation on background checks. By default a newer version is downloaded to temporary storage and waits for your approval. Starting with 0.3.5, an **Update** button appears in the toolbar or on the welcome screen when a verified download is ready. Click it to review the version and confirm installation. Restart when convenient. Install 0.3.5 or later to get the button.
 
 The app verifies the Ed25519 signature of `latest.json` with the embedded public key before downloading a newer version. It checks the AppImage size, header and SHA-256 before offering or installing it. A failed background check leaves the app running and the error is available in the update dialog.
 
