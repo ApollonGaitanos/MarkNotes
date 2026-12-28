@@ -89,16 +89,20 @@ What this does not do:
 
 #### Publishing a release
 
-Bump the version in Cargo.toml, update Cargo.lock, run tests, commit and push. Build from the clean commit. The signing script requires OpenSSL 3 and the private Ed25519 key matching `packaging/release.pub`. Keep that key outside the repository and back it up securely. Set `MARKNOTES_SIGNING_KEY` to override its default location in `~/.local/share/marknotes-signing/release.pem`.
+[GitHub Actions](https://github.com/ApollonGaitanos/MarkNotes/actions) runs `cargo test --locked` on every push to `main`. A new stable version tag runs the tests again, builds and smoke-tests the Linux x86_64 AppImage, then signs the manifest and publishes the four release assets. Only the publish job has write access and uses the `release` environment.
+
+Set the new version in Cargo.toml, run `cargo check` to refresh Cargo.lock, then commit both files with the release changes. From a clean main branch, push the commit and a new tag matching that version.
 
 ```sh
-packaging/build-appimage.sh
-packaging/sign-release.sh
+git push origin main
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-file="dist/MarkNotes-$version-x86_64.AppImage"
-gh release create "v$version" --target "$(git rev-parse HEAD)" --title "MarkNotes $version" --generate-notes "$file" "$file.json" dist/latest.json dist/latest.json.sig
-cargo test published_release -- --ignored
+git tag "v$version"
+git push origin "v$version"
 ```
+
+Use a new, increasing `vMAJOR.MINOR.PATCH` tag for each release. Moving an existing tag does not publish. If a job fails, fix the cause and rerun the failed job where appropriate. After publication, `cargo test published_release -- --ignored` downloads and verifies the latest package.
+
+The `release` environment should allow only tags matching `v*`. Its `MARKNOTES_SIGNING_KEY` secret contains the PEM-encoded Ed25519 key matching `packaging/release.pub`. Only trusted maintainers should be able to create release tags. Keep a secure backup of the key outside the repository. For a local build run `packaging/build-appimage.sh` and then `packaging/sign-release.sh` with OpenSSL 3. Locally, `MARKNOTES_SIGNING_KEY` is a path and defaults to `~/.local/share/marknotes-signing/release.pem`.
 
 Forks should replace both the repository URL in `src/update/github.rs` and the public key before distributing builds.
 

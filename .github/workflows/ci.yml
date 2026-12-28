@@ -1,0 +1,83 @@
+name: Tests and AppImage releases
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate release version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] && [[ "$GITHUB_REF_NAME" == "v$version" ]] || {
+            echo "::error::Use a vMAJOR.MINOR.PATCH tag matching Cargo.toml ($version)"
+            exit 1
+          }
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libgl1-mesa-dev libx11-dev desktop-file-utils fonts-noto-core
+          rustup update stable --no-self-update
+          rustup default stable
+      - run: cargo test --locked
+      - name: Build and smoke-test the tagged AppImage
+        if: github.ref_type == 'tag' && github.event.created
+        run: |
+          packaging/build-appimage.sh
+          file="dist/MarkNotes-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+          APPIMAGE_EXTRACT_AND_RUN=1 "$file" --version | grep -Fx "markdown-notes ${GITHUB_REF_NAME#v} $(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref_type == 'tag' && github.event.created
+        with:
+          name: appimage
+          path: dist/*.AppImage*
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  publish:
+    needs: test
+    if: github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: appimage
+          path: dist
+      - name: Sign on a fresh runner without running the AppImage
+        env:
+          SIGNING_KEY: ${{ secrets.MARKNOTES_SIGNING_KEY }}
+        run: |
+          umask 077
+          export MARKNOTES_SIGNING_KEY="$(mktemp "$RUNNER_TEMP/key.XXXXXXXX")"
+          trap 'rm -f -- "$MARKNOTES_SIGNING_KEY"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$MARKNOTES_SIGNING_KEY"
+          unset SIGNING_KEY
+          packaging/sign-release.sh
+      - name: Publish the signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          file="dist/MarkNotes-$version-x86_64.AppImage"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "MarkNotes $version" --generate-notes \
+            "$file" "$file.json" dist/latest.json dist/latest.json.sig
