@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MarkNotes
+Comment=Notes in plain .md and .txt files
+Exec=markdown-notes %f
+Icon=markdown-notes
+Terminal=false
+Categories=Office;Utility;TextEditor;
+MimeType=text/markdown;text/plain;
+StartupWMClass=markdown-notes

@@ -1,0 +1,30 @@
+[package]
+name = "markdown-notes"
+version = "0.3.3"
+edition = "2024"
+description = "A small, local notes app for .md and .txt files"
+publish = false
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "accesskit", "clipboard", "links", "system_fonts"] }
+rustix = { version = "1", features = ["fs"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+pulldown-cmark = { version = "0.13.6", default-features = false }
+rfd = "0.18.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+trash = "5.4.2"
+sha2 = "0.10.9"
+ring = "0.17"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+
+[dev-dependencies]
+egui_kittest = "0.38.1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = true
