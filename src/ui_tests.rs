@@ -418,6 +418,62 @@ fn notes_and_folders_are_created_and_renamed_by_keyboard() {
 }
 
 #[test]
+fn the_sidebar_shows_only_folders_that_lead_to_markdown() {
+    let mut r = Rig::new(&[
+        ("βαθιά/μέσα/ν.md", ""),
+        ("κείμενα/κ.txt", ""),
+        ("εικόνες/ε.png", ""),
+        ("ρίζα.txt", ""),
+    ]);
+    assert!(r.h.query_by_label("βαθιά").is_some());
+    assert!(r.h.query_by_label("ρίζα.txt").is_some());
+    for hidden in ["κείμενα", "εικόνες"] {
+        assert!(r.h.query_by_label(hidden).is_none());
+    }
+    // What is hidden can still be found by name.
+    r.app().filter = "κ".into();
+    r.steps();
+    assert!(r.h.query_by_label("κ.txt").is_some());
+    r.app().filter.clear();
+
+    // A Markdown file brings its folder, and takes it along when it goes.
+    r.write("κείμενα/νέο.md", "");
+    r.app().refresh();
+    r.until(|a| a.tree.iter().filter(|n| n.markdown).count() == 2);
+    assert!(r.h.query_by_label("κείμενα").is_some());
+    r.app()
+        .move_to(Path::new("κείμενα/νέο.md"), Path::new("βαθιά"));
+    r.until(|a| a.tree.iter().filter(|n| n.markdown).count() == 1);
+    assert!(r.h.query_by_label("κείμενα").is_none());
+}
+
+#[test]
+fn a_folder_made_here_stays_in_the_sidebar_while_empty() {
+    let mut r = Rig::new(&[("εικόνες/ε.png", ""), ("ν.md", "")]);
+    assert!(r.h.query_by_label("εικόνες").is_none());
+    // Its parent has to be shown as well.
+    r.app().ask_new_folder("εικόνες".into());
+    r.steps();
+    r.typed("νέος");
+    r.key(Modifiers::NONE, Key::Enter);
+    r.until(|a| a.tree[0].children.as_ref().is_some_and(|c| !c.is_empty()));
+    r.open("ν.md");
+    for shown in ["εικόνες", "νέος"] {
+        assert!(r.h.query_by_label(shown).is_some());
+    }
+    r.app()
+        .relocate(Path::new("εικόνες/νέος"), Path::new(""), "άλλος")
+        .unwrap();
+    r.until(|a| a.tree.iter().filter(|n| n.is_dir()).count() == 2);
+    assert!(r.h.query_by_label("άλλος").is_some());
+    assert!(r.h.query_by_label("εικόνες").is_none());
+    // Still empty at the next start, so it is like any other.
+    let r = r.restart();
+    assert!(r.notes.path().join("άλλος").is_dir());
+    assert!(r.h.query_by_label("άλλος").is_none());
+}
+
+#[test]
 fn trash_asks_first_and_escape_cancels() {
     let mut r = Rig::new(&[("α.md", "ένα")]);
     r.app().selected = Some("α.md".into());

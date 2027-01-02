@@ -354,6 +354,9 @@ pub struct NotesApp {
     drafts: Drafts,
     pub ws: Option<Workspace>,
     pub tree: Vec<Node>,
+    /// Folders made here since the workspace was opened. The sidebar shows
+    /// them even without Markdown files, so that some can be put there.
+    made: Vec<PathBuf>,
     pub scanned: bool,
     scan: Option<(Instant, Receiver<store::Result<Vec<Node>>>)>,
     rescan: bool,
@@ -424,6 +427,7 @@ impl NotesApp {
             dirs,
             ws: None,
             tree: Vec::new(),
+            made: Vec::new(),
             scanned: false,
             scan: None,
             rescan: false,
@@ -588,6 +592,7 @@ impl NotesApp {
                 self.home = None;
                 self.selected = None;
                 self.tree.clear();
+                self.made.clear();
                 self.images.clear();
                 self.scanned = false;
                 self.scan = None;
@@ -1812,9 +1817,16 @@ impl NotesApp {
         let Some(ws) = &self.ws else { return Ok(()) };
         let rel = ws.create_dir(dir, name)?;
         self.expand(&rel);
+        self.made.push(rel.clone());
         self.selected = Some(rel);
         self.refresh();
         Ok(())
+    }
+
+    /// Whether the sidebar shows `node`: every note, but only the folders that
+    /// lead to a Markdown file or to a folder made just now.
+    pub fn in_sidebar(&self, node: &Node) -> bool {
+        !node.is_dir() || node.markdown || self.made.iter().any(|d| d.starts_with(&node.path))
     }
 
     /// Rename or move, and keep favourites and the open note pointing at it.
@@ -1850,6 +1862,11 @@ impl NotesApp {
             && let Some(new) = moved(sel, from, &to)
         {
             *sel = new;
+        }
+        for dir in &mut self.made {
+            if let Some(new) = moved(dir, from, &to) {
+                *dir = new;
+            }
         }
         for doc in &mut self.docs {
             if let Some(new) = moved(&doc.path, from, &to) {
@@ -1905,6 +1922,7 @@ impl NotesApp {
             self.remove(i);
         }
         self.selected.take_if(|p| p.starts_with(path));
+        self.made.retain(|d| !d.starts_with(path));
         self.edit_places(|p| p.forget(path));
         self.refresh();
         self.say(format!("“{}” was moved to the trash.", name_of(path)));

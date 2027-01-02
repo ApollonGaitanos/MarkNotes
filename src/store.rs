@@ -71,6 +71,8 @@ pub struct Node {
     pub path: PathBuf,
     /// `Some` for folders.
     pub children: Option<Vec<Node>>,
+    /// A Markdown file, or a folder with one at any depth.
+    pub markdown: bool,
 }
 
 impl Node {
@@ -439,11 +441,13 @@ fn scan_dir(dir: &OwnedFd, rel: &Path, depth: usize) -> Result<Vec<Node>> {
             nodes.push(Node {
                 name,
                 path,
+                markdown: children.iter().any(|n| n.markdown),
                 children: Some(children),
             });
         } else if kind.is_file() && is_note(&path) {
             nodes.push(Node {
                 name,
+                markdown: is_markdown(&path),
                 path,
                 children: None,
             });
@@ -722,6 +726,32 @@ mod tests {
         assert_eq!(
             inner.children.as_ref().unwrap()[0].path,
             Path::new("Β/μέσα/βαθιά.md")
+        );
+    }
+
+    #[test]
+    fn folders_know_whether_they_hold_markdown() {
+        let (d, ws) = ws();
+        for f in ["a/b/c/x.MD", "d/x.markdown", "e/x.txt", "f/pic.png", "g/h/"] {
+            let path = d.path().join(f);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            if f.ends_with('/') {
+                fs::create_dir_all(path).unwrap();
+            } else {
+                fs::write(path, "x").unwrap();
+            }
+        }
+        let tree = ws.scan().unwrap();
+        let found: Vec<_> = tree.iter().map(|n| (n.name.as_str(), n.markdown)).collect();
+        assert_eq!(
+            found,
+            [
+                ("a", true),
+                ("d", true),
+                ("e", false),
+                ("f", false),
+                ("g", false)
+            ]
         );
     }
 

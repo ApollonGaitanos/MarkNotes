@@ -37,7 +37,7 @@ One file that runs without installation, for Linux x86_64:
 ```sh
 packaging/build-appimage.sh
 chmod +x dist/MarkNotes-*-x86_64.AppImage     # if copying it lost the permission
-dist/MarkNotes-0.3.5-x86_64.AppImage ~/Notes
+dist/MarkNotes-0.3.7-x86_64.AppImage ~/Notes
 ```
 
 The script needs `cargo`, `git`, `curl`, `binutils` and `desktop-file-validate`, and all changes must be committed. The first time, it downloads `appimagetool` 1.9.1 and `type2-runtime` 20251108 from the official AppImage releases and checks their SHA-256. It installs nothing and does not open the app. The package, its `.json` manifest and `SHA256SUMS` go to `dist/`.
@@ -47,7 +47,7 @@ The file contains the program with its fonts. It needs from the system:
 - **glibc:** as new as the system it was built on requires. The exact version is printed at the end of the script and written in `usr/share/doc/markdown-notes/BUILD.txt` inside the AppImage. On Fedora 45 it is 2.43, so the file does not start on older distributions.
 - **Graphics:** OpenGL/EGL (`libEGL`, `libGL`) and `libxkbcommon`. For Wayland `libwayland-client` and `libwayland-egl`. For X11 `libX11`, `libX11-xcb`, `libxcb`, `libXcursor`, `libXi` and `libxkbcommon-x11`.
 - **File and folder dialogs:** xdg-desktop-portal, else `zenity`.
-- **FUSE:** `fusermount` or `fusermount3`. Without it: `APPIMAGE_EXTRACT_AND_RUN=1 ./MarkNotes-0.3.5-x86_64.AppImage`.
+- **FUSE:** `fusermount` or `fusermount3`. Without it: `APPIMAGE_EXTRACT_AND_RUN=1 ./MarkNotes-0.3.7-x86_64.AppImage`.
 
 It has not been tried on other distributions. The same commit, Rust version and folder paths give exactly the same file. The packaging script remaps the home directory in compiler paths to `/build`.
 
@@ -155,6 +155,8 @@ The color is in the Settings (Ctrl+, or the ⋯ menu): seven ready ones or any y
 The cursor glides while you type. *Animations*, in the ⋯ menu, turns this and other motion off.
 
 Notes and folders are moved by dragging or with a right click.
+
+The sidebar shows only folders that have `.md` or `.markdown` files in them, at any depth. A folder that you create in the app is also shown until you close the app or open another folder, so that you can put notes in it. Nothing happens to the other folders: their `.txt` notes are found with Ctrl+P, and *Move to…* lists every folder.
 
 ## How files are protected
 

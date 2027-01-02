@@ -997,11 +997,16 @@ impl NotesApp {
             });
             return;
         }
-        if self.scanned && self.tree.is_empty() {
+        if self.scanned && !self.tree.iter().any(|n| self.in_sidebar(n)) {
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 ui.add_space(6.0);
-                ui.label(RichText::new("This folder has no notes yet.").color(p.muted));
+                let why = if self.tree.is_empty() {
+                    "This folder has no notes yet."
+                } else {
+                    "No folder in here has .md files yet."
+                };
+                ui.label(RichText::new(why).color(p.muted));
             });
             ui.add_space(6.0);
             if ui.button("New note").clicked() {
@@ -1038,7 +1043,7 @@ impl NotesApp {
         places: &Places,
         acts: &mut Vec<Act>,
     ) {
-        for node in nodes {
+        for node in nodes.iter().filter(|n| self.in_sidebar(n)) {
             let row = Row {
                 path: &node.path,
                 label: display_name(&node.path),
